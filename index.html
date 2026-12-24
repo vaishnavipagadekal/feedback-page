@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Project Tracker Feedback</title>
 <meta name="robots" content="noindex, nofollow">
+<link rel="preconnect" href="https://script.google.com" crossorigin>
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://dns.google" crossorigin>
 <style>
   :root{--bg:#fef8ea;--card:#fffdf6;--ink:#1a2340;--mute:#6f7690;--blue:#2f4bc4;--amber:#c15e00;--err:#d24b4b}
   *{box-sizing:border-box}
@@ -79,6 +82,9 @@
   #emailmsg{margin:8px 0 0;font-size:14px;color:var(--err)}
   #emailmsg:empty{display:none}
   #emailmsg button{all:unset;cursor:pointer;color:var(--blue);font-weight:500;text-decoration:underline}
+  .done{animation-delay:0s;animation-duration:.25s}
+  .saving .tick{background:none;box-shadow:none;border:4px solid rgba(47,75,196,.18);border-top-color:var(--blue);color:transparent;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
@@ -136,7 +142,7 @@
   <div class="card done" id="done">
     <div class="tick">✓</div>
     <h2>Thank you.</h2>
-    <p>Your feedback has been received and will help us improve the tracker.</p>
+    <p id="donemsg" role="status" aria-live="polite"></p>
   </div>
 </div>
 <script>
@@ -207,7 +213,8 @@
   async function attempt(body,ms){
     const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),ms);
     try{
-      const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,signal:ac.signal});
+      const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,signal:ac.signal,
+        keepalive:body.length<20000});
       const j=await r.json();
       if(!j.ok){ const x=new Error(j.error||''); x.fatal=!j.retry; throw x; }
     } finally { clearTimeout(tm); }
@@ -226,7 +233,7 @@
   const domains={};
   function domainState(dom){   // 'gone', 'nomail' or 'ok'; if the lookup itself fails, let the person through
     return domains[dom]||(domains[dom]=(async()=>{
-      const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),3000);
+      const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),1500);
       try{
         const j=await (await fetch('https://dns.google/resolve?type=MX&name='+encodeURIComponent(dom),{signal:ac.signal})).json();
         return j.Status===3?'gone':j.Status===0&&!(j.Answer||[]).some(a=>a.type===15&&!/^0 \.$/.test(a.data))?'nomail':'ok';
@@ -261,7 +268,8 @@
     if(!/\S+\s+\S+/.test(d.name)) return stop('Please enter your full name (first and last name).','name');
     if(!d.email) return stop('Please enter your email address.','email');
     sending=true; go.disabled=true; go.textContent='Submitting…'; msg.className=''; msg.textContent='';
-    const finish=t=>{ sending=false; go.disabled=false; go.textContent='Submit feedback'; if(t) err(t); };
+    const screen=saving=>{ form.style.display='none'; $('done').style.display='block'; $('done').classList.toggle('saving',saving); };
+    const finish=t=>{ sending=false; $('done').style.display='none'; form.style.display=''; go.disabled=false; go.textContent='Submit feedback'; if(t) err(t); };
     try{
       const bad=await emailProblem(d.email,true);
       if(bad){ finish(); showEmailProblem(bad); return stop('Please check your email address above.','email'); }
@@ -270,16 +278,18 @@
       if(total>MAXMB*1048576) return finish('Your files are '+(total/1048576).toFixed(1)+' MB in total. Please keep them under '+MAXMB+' MB.');
       try{ d.files=await Promise.all(picked.map(readFile)); }catch(x){ return finish('One of your files could not be read. Please remove it and attach it again.'); }
       const body=JSON.stringify(d); let ok=false, fatal='';
-      const slow=setTimeout(()=>{ if(sending) msg.textContent=picked.length?'Uploading your files. Please keep this page open.':'Almost there. Please keep this page open.'; },4000);
+      // Change the screen straight away; the tick appears only once the answer is really saved.
+      screen(true); window.scrollTo(0,0); $('donemsg').textContent=picked.length?'Uploading your files. Please keep this page open.':'Saving your feedback…';
+      const slow=setTimeout(()=>{ if(sending&&!picked.length) $('donemsg').textContent='Still saving. Please keep this page open.'; },6000);
       // If Google is busy, try again after a short random pause so everyone doesn't retry at the same moment.
       for(let i=0;i<8&&!ok&&!fatal;i++){
         if(i) await wait(Math.min(1000*2**(i-1),8000)*(.5+Math.random()));
         try{ await attempt(body,picked.length?240000:60000); ok=true; }catch(x){ if(x.fatal) fatal=x.message||'Please check your answers and try again.'; }
       }
       clearTimeout(slow);
-      if(!ok) return finish(fatal||'We could not reach the server. Your answers are still here. Please check your internet connection and press Submit again.');
+      if(!ok){ setTimeout(()=>msg.scrollIntoView({block:'center'}),0); return finish(fatal||'We could not reach the server. Your answers are still here. Please check your internet connection and press Submit again.'); }
       sending=false; store(s=>s.removeItem(KEY));
-      form.style.display='none'; $('done').style.display='block'; window.scrollTo(0,0);
+      screen(false); $('donemsg').textContent='Your feedback has been received and will help us improve the tracker.';
     }catch(x){ finish('Something went wrong. Your answers are still here. Please press Submit again.'); }
   });
 </script>
