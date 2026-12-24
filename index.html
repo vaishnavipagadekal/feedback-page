@@ -76,6 +76,9 @@
   .chips.tags input:checked+label{background:rgba(47,75,196,.1);color:var(--blue);border-color:var(--blue);font-weight:500}
   textarea{min-height:76px}
   @media (max-width:430px){.chips.tags{grid-template-columns:repeat(2,1fr)}}
+  #emailmsg{margin:8px 0 0;font-size:14px;color:var(--err)}
+  #emailmsg:empty{display:none}
+  #emailmsg button{all:unset;cursor:pointer;color:var(--blue);font-weight:500;text-decoration:underline}
 </style>
 </head>
 <body>
@@ -124,7 +127,8 @@
       <label class="q" for="name">Full name <span class="req">*</span></label>
       <input id="name" type="text" maxlength="120" autocomplete="name" placeholder="Your full name">
       <label class="q" for="email">Email address <span class="req">*</span></label>
-      <input id="email" type="email" maxlength="200" autocomplete="email" placeholder="you@company.com">
+      <input id="email" type="email" maxlength="200" autocomplete="email" placeholder="you@company.com" autocapitalize="off" spellcheck="false">
+      <p id="emailmsg" role="status" aria-live="polite"></p>
     </div>
     <button class="go" type="submit" id="go">Submit feedback</button>
     <p id="msg" role="status" aria-live="polite"></p>
@@ -208,6 +212,43 @@
       if(!j.ok){ const x=new Error(j.error||''); x.fatal=!j.retry; throw x; }
     } finally { clearTimeout(tm); }
   }
+  // Email check: shape, common typos, then whether the domain exists. It can't tell whether the mailbox itself exists.
+  const EMAIL=/^[a-z0-9!#$%&'*+/=?^_`{|}~-]+(\.[a-z0-9!#$%&'*+/=?^_`{|}~-]+)*@([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/i;
+  const TLD={coma:'com',comm:'com',con:'com',cmo:'com',ocm:'com',cpm:'com',vom:'com',xom:'com',cim:'com',coom:'com',comn:'com',conm:'com',ney:'net',nte:'net',ogr:'org',orgg:'org',inn:'in'};
+  const NAMES={gmial:'gmail',gmal:'gmail',gamil:'gmail',gmai:'gmail',gmil:'gmail',gnail:'gmail',gmaill:'gmail',outlok:'outlook',outloo:'outlook',outlooks:'outlook',hotmal:'hotmail',hotmial:'hotmail',yaho:'yahoo',yahooo:'yahoo',iclod:'icloud',icoud:'icloud',hemsworthconsultng:'hemsworthconsulting',hemsworthconsultin:'hemsworthconsulting'};
+  function suggestion(email){
+    const at=email.lastIndexOf('@'), dom=email.slice(at+1).toLowerCase(), p=dom.split('.'), last=p.length-1;
+    if(TLD[p[last]]) p[last]=TLD[p[last]];
+    if(NAMES[p[0]]) p[0]=NAMES[p[0]];
+    if(p.length===2&&/^(gmail|outlook|hotmail|icloud)$/.test(p[0])&&/^(co|cm|om|c)$/.test(p[1])) p[1]='com';
+    const fixed=p.join('.'); return fixed===dom?'':email.slice(0,at+1)+fixed;
+  }
+  const domains={};
+  function domainState(dom){   // 'gone', 'nomail' or 'ok'; if the lookup itself fails, let the person through
+    return domains[dom]||(domains[dom]=(async()=>{
+      const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),3000);
+      try{
+        const j=await (await fetch('https://dns.google/resolve?type=MX&name='+encodeURIComponent(dom),{signal:ac.signal})).json();
+        return j.Status===3?'gone':j.Status===0&&!(j.Answer||[]).some(a=>a.type===15&&!/^0 \.$/.test(a.data))?'nomail':'ok';
+      }catch(x){ delete domains[dom]; return 'ok'; } finally{ clearTimeout(tm); }
+    })());
+  }
+  let okayed='';   // an unusual address the person has confirmed by submitting it again
+  async function emailProblem(email,confirming){
+    if(!EMAIL.test(email)) return {text:'Please enter a valid email address, for example name@company.com.'};
+    const s=suggestion(email), dom=email.slice(email.lastIndexOf('@')+1).toLowerCase();
+    const state=await domainState(dom);
+    if(state==='gone') return {text:'“'+dom+'” does not exist. Please check your email address.',fix:s};
+    if((s||state==='nomail')&&okayed!==email){ if(confirming) okayed=email; return {text:'Please check your email address. If it is correct, press Submit again.',fix:s}; }
+    return null;
+  }
+  function showEmailProblem(p){
+    const m=$('emailmsg'); m.textContent=p?p.text+' ':''; if(!p||!p.fix) return;
+    const b=document.createElement('button'); b.type='button'; b.textContent='Use '+p.fix;
+    b.onclick=()=>{ $('email').value=p.fix; $('email').dispatchEvent(new Event('input',{bubbles:true})); }; m.append(b);
+  }
+  $('email').addEventListener('input',()=>{ showEmailProblem(null); if(msg.className==='err') msg.textContent=''; });
+  $('email').addEventListener('change',async()=>{ const v=$('email').value.trim(); if(!v) return; const p=await emailProblem(v,false); if($('email').value.trim()===v) showEmailProblem(p); });
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     if(sending) return;
@@ -218,10 +259,12 @@
     if(!d.friendly) return stop('Please select a rating.','s1');
     if(n<=3 && !d.difficult) return stop('Please describe the difficulty you experienced.','difficult');
     if(!/\S+\s+\S+/.test(d.name)) return stop('Please enter your full name (first and last name).','name');
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return stop('Please enter a valid email address.','email');
+    if(!d.email) return stop('Please enter your email address.','email');
     sending=true; go.disabled=true; go.textContent='Submitting…'; msg.className=''; msg.textContent='';
     const finish=t=>{ sending=false; go.disabled=false; go.textContent='Submit feedback'; if(t) err(t); };
     try{
+      const bad=await emailProblem(d.email,true);
+      if(bad){ finish(); showEmailProblem(bad); return stop('Please check your email address above.','email'); }
       await Promise.all(shrinking);
       const total=picked.reduce((a,f)=>a+f.size,0);
       if(total>MAXMB*1048576) return finish('Your files are '+(total/1048576).toFixed(1)+' MB in total. Please keep them under '+MAXMB+' MB.');
