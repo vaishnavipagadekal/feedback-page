@@ -81,13 +81,13 @@
 <body>
 <div class="wrap">
   <div class="hero">
-    <span class="badge" id="badge">Takes under a minute</span>
+    <span class="badge" id="badge">Takes about a minute</span>
     <h1>How was the <em>tracker</em> for you?</h1>
-    <p class="sub">One tap to start. Your answer shapes what we fix next.</p>
+    <p class="sub">Please rate your experience. Your feedback directly shapes what we improve next.</p>
   </div>
   <form id="f" novalidate>
     <div class="card">
-      <label class="q">How easy was it to use?</label>
+      <label class="q">How easy was the tracker to use?</label>
       <div class="chips scale">
         <input type="radio" name="friendly" id="s1" value="1"><label for="s1">1</label>
         <input type="radio" name="friendly" id="s2" value="2"><label for="s2">2</label>
@@ -97,7 +97,7 @@
       </div>
       <div class="ends"><span>Very hard</span><span id="word"></span><span>Very easy</span></div><p class="nudge" id="nudge"></p>
       <div class="why" id="more"><div class="inner">
-        <label class="q" id="tagq">What got in your way? <span class="hint2">Tap any that apply</span></label>
+        <label class="q" id="tagq">What made it difficult? <span class="hint2">Select all that apply</span></label>
         <div class="chips tags">
           <input type="checkbox" id="t1" value="Hard to find things"><label for="t1">Hard to find things</label>
           <input type="checkbox" id="t2" value="Too many steps"><label for="t2">Too many steps</label>
@@ -106,16 +106,16 @@
           <input type="checkbox" id="t5" value="A bug or error"><label for="t5">A bug or error</label>
           <input type="checkbox" id="t6" value="Missing something"><label for="t6">Missing something</label>
         </div>
-        <label class="q" for="difficult"><span id="q1">Any difficulty or bugs you found?</span> <span class="req" id="reqd">*</span></label>
+        <label class="q" for="difficult"><span id="q1">Please describe any difficulties or bugs you found</span> <span class="req" id="reqd">*</span></label>
         <textarea id="difficult"></textarea>
-        <label class="q" for="easier" id="q2">What improvement or feedback should we adopt?</label>
+        <label class="q" for="easier" id="q2">What improvements would you suggest?</label>
         <textarea id="easier"></textarea>
       </div></div>
     </div>
     <div class="card">
       <label class="drop" id="drop">
         <input type="file" id="files" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx">
-        <b>Add a screenshot or recording</b>
+        <b>Attach a screenshot or recording</b>
         <span>Optional · up to 25 MB</span>
       </label>
       <ul id="list"></ul>
@@ -123,17 +123,16 @@
     <div class="card">
       <label class="q" for="name">Full name <span class="req">*</span></label>
       <input id="name" type="text" autocomplete="name" placeholder="Your full name">
-      <label class="q" for="email">Email <span class="req">*</span></label>
+      <label class="q" for="email">Email address <span class="req">*</span></label>
       <input id="email" type="email" autocomplete="email" placeholder="you@company.com">
-      <label class="consent"><input type="checkbox" id="consent"><span>I understand my email address is collected with this feedback.</span></label>
     </div>
-    <button class="go" type="submit" id="go">Send feedback</button>
+    <button class="go" type="submit" id="go">Submit feedback</button>
     <p id="msg"></p>
   </form>
   <div class="card done" id="done">
     <div class="tick">✓</div>
     <h2>Thank you.</h2>
-    <p>That helps us make the tracker better.</p>
+    <p>Your feedback has been received and will help us improve the tracker.</p>
   </div>
 </div>
 <script>
@@ -143,7 +142,7 @@
   const MAXMB=25; let picked=[];
   const hintRaw=(new URLSearchParams(location.search).get('e')||'').trim();
   if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(hintRaw)) $('email').value=hintRaw;
-  const WORDS={1:'Very hard',2:'Hard',3:'Okay',4:'Easy',5:'Very easy'};const COLORS={1:'#d9534f',2:'#ee8a3a',3:'#c99a14',4:'#3f9a50',5:'#1f9d6b'};const NUDGE={1:'Sorry about that. Two quick taps and we can fix it.',2:'Thanks for being honest. A couple of taps will help us fix it.',3:'Thanks. A little detail will help us make it better.',4:'Great to hear. One tap if anything tripped you up.',5:'Wonderful. Anything at all we could still improve?'};
+  const WORDS={1:'Very hard',2:'Hard',3:'Okay',4:'Easy',5:'Very easy'};const COLORS={1:'#d9534f',2:'#ee8a3a',3:'#c99a14',4:'#3f9a50',5:'#1f9d6b'};const NUDGE={1:'We are sorry to hear that. A few details will help us fix it.',2:'Thank you for being candid. A few details will help us improve it.',3:'Thank you. A little detail will help us improve.',4:'Glad to hear it. Let us know if anything tripped you up.',5:'Excellent. Is there anything we could still improve?'};
   const val=n=>{const c=form.querySelector('input[name='+n+']:checked');return c?c.value:'';};
   const err=t=>{msg.textContent=t;msg.className='err';};
   form.querySelectorAll('input[name=friendly]').forEach(r=>r.addEventListener('change',()=>{
@@ -151,10 +150,10 @@
     $('nudge').textContent=NUDGE[n];$('nudge').style.color=COLORS[n];
     $('more').classList.add('on');
     $('reqd').style.display=low?'inline':'none';
-    $('tagq').innerHTML=low?'What got in your way? <span class="hint2">Tap any that apply</span>':'Anything to flag? <span class="hint2">Optional</span>';
-    $('q1').textContent=low?'Any difficulty or bugs you found?':'Did you run into any bugs or errors?';
-    $('q2').textContent=low?'What improvement or feedback should we adopt?':'Any other feedback you would like to share?';
-    $('difficult').placeholder=low?"For example: I couldn't find where to update a task's status.":'Optional. Even something small helps.';
+    $('tagq').innerHTML=low?'What made it difficult? <span class="hint2">Select all that apply</span>':'Anything to flag? <span class="hint2">Optional</span>';
+    $('q1').textContent=low?'Please describe any difficulties or bugs you found':'Did you encounter any bugs or errors?';
+    $('q2').textContent=low?'What improvements would you suggest?':'Any other feedback you would like to share?';
+    $('difficult').placeholder=low?"For example: I could not find where to update a task's status.":'Optional. Even something small helps.';
     $('easier').placeholder=low?'Even a rough idea helps.':'Optional. Ideas, things you liked, anything.';
   }));
   function draw(){
@@ -174,11 +173,10 @@
     const d={name:$('name').value.trim(),email:$('email').value.trim(),friendly:val('friendly'),
       tags:[...form.querySelectorAll('.tags input:checked')].map(c=>c.value).join(', '),
       difficult:$('difficult').value.trim(),easier:$('easier').value.trim()};
-    if(!d.friendly) return err('Please tap a rating first.');
-    if(n<=3 && !d.difficult) return err('Please tell us what you found difficult.');
+    if(!d.friendly) return err('Please select a rating.');
+    if(n<=3 && !d.difficult) return err('Please describe the difficulty you experienced.');
     if(!/\S+\s+\S+/.test(d.name)) return err('Please enter your full name (first and last name).');
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return err('Please enter a valid email.');
-    if(!$('consent').checked) return err('Please tick the box to confirm we can collect your email.');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return err('Please enter a valid email address.');
     const total=picked.reduce((a,f)=>a+f.size,0);
     if(total>MAXMB*1048576) return err('Files are '+(total/1048576).toFixed(1)+' MB. Keep them under '+MAXMB+' MB, or send a link instead.');
     go.disabled=true; msg.className=''; msg.textContent='Sending…';
