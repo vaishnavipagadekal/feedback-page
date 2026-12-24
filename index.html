@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Project Tracker Feedback</title>
 <meta name="robots" content="noindex, nofollow">
+<script src="https://alcdn.msauth.net/browser/2.38.2/js/msal-browser.min.js"></script>
 <style>
   :root{--bg:#fef8ea;--card:#fffdf6;--ink:#1a2340;--mute:#6f7690;--blue:#2f4bc4;--amber:#c15e00;--err:#d24b4b}
   *{box-sizing:border-box}
@@ -64,7 +65,19 @@
   .done h2{font-family:Georgia,Times New Roman,serif;font-weight:400;font-size:32px;margin:0 0 6px}
   .done p{color:var(--mute);margin:0}
   .tick{width:60px;height:60px;border-radius:50%;margin:0 auto 16px;background:linear-gradient(135deg,var(--blue),#5b7aff);color:#fff;display:grid;place-items:center;font-size:30px;box-shadow:0 12px 26px -10px rgba(47,75,196,.7)}
-  .scale input[value='1']:checked+label{background:#d9534f;border-color:#d9534f;color:#fff}  .scale input[value='2']:checked+label{background:#ee8a3a;border-color:#ee8a3a;color:#fff}  .scale input[value='3']:checked+label{background:#e8b92f;border-color:#e8b92f;color:#1a2340}  .scale input[value='4']:checked+label{background:#5db26a;border-color:#5db26a;color:#fff}  .scale input[value='5']:checked+label{background:#1f9d6b;border-color:#1f9d6b;color:#fff}  .nudge{text-align:center;color:var(--mute);font-size:14px;margin:12px 0 0;min-height:18px}  #word{transition:color .2s}  .chips.tags label{font-size:13.5px;padding:7px 12px;background:transparent;border-color:rgba(26,35,64,.12)}  .chips.tags input:checked+label{background:rgba(47,75,196,.1);color:var(--blue);border-color:var(--blue);box-shadow:none}</style>
+  .scale input[value='1']:checked+label{background:#d9534f;border-color:#d9534f;color:#fff}  .scale input[value='2']:checked+label{background:#ee8a3a;border-color:#ee8a3a;color:#fff}  .scale input[value='3']:checked+label{background:#e8b92f;border-color:#e8b92f;color:#1a2340}  .scale input[value='4']:checked+label{background:#5db26a;border-color:#5db26a;color:#fff}  .scale input[value='5']:checked+label{background:#1f9d6b;border-color:#1f9d6b;color:#fff}  .nudge{text-align:center;color:var(--mute);font-size:14px;margin:12px 0 0;min-height:18px}  #word{transition:color .2s}  .chips.tags label{font-size:13.5px;padding:7px 12px;background:transparent;border-color:rgba(26,35,64,.12)}  .chips.tags input:checked+label{background:rgba(47,75,196,.1);color:var(--blue);border-color:var(--blue);box-shadow:none}
+  /* tidy follow-up block */
+  #word{display:none}
+  .nudge{font-weight:500;font-size:14.5px;margin:12px 0 0;min-height:20px}
+  .why .inner{border-top:0;margin-top:6px;padding-top:2px}
+  #tagq{margin-top:16px}
+  #tagq .hint2{display:block;margin:3px 0 0;font-size:12.5px}
+  .chips.tags{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .chips.tags label{display:flex;align-items:center;justify-content:center;text-align:center;min-height:42px;padding:8px 6px;border-radius:12px;font-size:13px;line-height:1.2;background:#fff;border-color:rgba(26,35,64,.12)}
+  .chips.tags input:checked+label{background:rgba(47,75,196,.1);color:var(--blue);border-color:var(--blue);font-weight:500}
+  textarea{min-height:76px}
+  @media (max-width:430px){.chips.tags{grid-template-columns:repeat(2,1fr)}}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -73,7 +86,14 @@
     <h1>How was the <em>tracker</em> for you?</h1>
     <p class="sub">One tap to start. Your answer shapes what we fix next.</p>
   </div>
-  <form id="f" novalidate>
+  <div class="card" id="gate" style="display:none;text-align:center">
+    <b style="font-size:17px">One quick step</b>
+    <p style="color:var(--mute);margin:8px 0 0;font-size:14.5px;line-height:1.5">Sign in with Microsoft so we know it is you. We only use it to record your email.</p>
+    <button class="go" type="button" id="msbtn">Sign in with Microsoft</button>
+    <p id="gmsg" style="color:var(--err);font-size:14px;margin:12px 0 0;min-height:18px"></p>
+    <p style="margin:6px 0 0;font-size:13.5px"><a href="#" id="manual" style="color:var(--blue)">Can't sign in? Type your email instead</a></p>
+  </div>
+  <form id="f" novalidate style="display:none">
     <div class="card">
       <label class="q">How easy was it to use?</label>
       <div class="chips scale">
@@ -117,7 +137,7 @@
     <button class="go" type="submit" id="go">Send feedback</button>
     <p id="msg"></p>
   </form>
-  <div class="card" id="nolink" style="display:none;text-align:center"><b>This link is personal.</b><br><span style="color:var(--mute)">Please open the link that was sent to you. It already has your email in it.</span></div>  <div class="card done" id="done">
+  <div class="card done" id="done">
     <div class="tick">✓</div>
     <h2>Thank you.</h2>
     <p>That helps us make the tracker better.</p>
@@ -125,17 +145,38 @@
 </div>
 <script>
   const EXEC='https://script.google.com/macros/s/AKfycbyWbtok3dWp7esyKRmGSXREyx6s7NFOqMZ8Y7Ke-kw2uH5heND3wVU56ruFxUe6IBp-lg/exec';
-  const PRE=(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((new URLSearchParams(location.search).get('e')||'').trim()))?(new URLSearchParams(location.search).get('e')||'').trim():'';
+  const CLIENT_ID='9368c488-fb4e-4fe4-b051-e3dea344b45f';
+  const SCOPES=['User.Read'];
   const $=id=>document.getElementById(id);
   const form=$('f'), msg=$('msg'), go=$('go');
-  const MAXMB=25; let picked=[]; let email=PRE||'';
+  const MAXMB=25; let picked=[]; let email=''; let verified=false;
+  const hintRaw=(new URLSearchParams(location.search).get('e')||'').trim();
+  const HINT=/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(hintRaw)?hintRaw:'';
   const WORDS={1:'Very hard',2:'Hard',3:'Okay',4:'Easy',5:'Very easy'};const COLORS={1:'#d9534f',2:'#ee8a3a',3:'#c99a14',4:'#3f9a50',5:'#1f9d6b'};const NUDGE={1:'Sorry about that. Two quick taps and we can fix it.',2:'Thanks for being honest. A couple of taps will help us fix it.',3:'Thanks. A little detail will help us make it better.',4:'Great to hear. One tap if anything tripped you up.',5:'Wonderful. Anything at all we could still improve?'};
   const val=n=>{const c=form.querySelector('input[name='+n+']:checked');return c?c.value:'';};
   const err=t=>{msg.textContent=t;msg.className='err';};
-  if(email){var nm=email.split('@')[0].split('.')[0];nm=nm.charAt(0).toUpperCase()+nm.slice(1);$('badge').textContent='Hi '+nm+' · takes under a minute';$('emKnown').style.display='block';$('emShow').textContent=email;$('emAsk').style.display='none';}
+  const pca=new msal.PublicClientApplication({auth:{clientId:CLIENT_ID,authority:'https://login.microsoftonline.com/common',redirectUri:location.origin+'/'},cache:{cacheLocation:'sessionStorage'}});
+  function showForm(){ form.style.display=''; $('gate').style.display='none'; }
+  function nameFrom(e){ var nm=e.split('@')[0].split(/[._-]/)[0]; return nm.charAt(0).toUpperCase()+nm.slice(1); }
+  function setEmail(e,isVerified){
+    email=e; verified=isVerified;
+    $('badge').textContent='Hi '+nameFrom(e)+' · takes under a minute';
+    $('emKnown').style.display='block'; $('emShow').textContent=e+(isVerified?' (verified)':''); $('emAsk').style.display='none';
+    showForm();
+  }
+  function showGate(){ form.style.display='none'; $('gate').style.display='block'; }
+  $('msbtn').onclick=()=>{ $('gmsg').textContent=''; pca.loginRedirect({scopes:SCOPES,loginHint:HINT||undefined}).catch(x=>{$('gmsg').textContent='Could not start sign-in: '+x.message;}); };
+  $('manual').onclick=e=>{ e.preventDefault(); verified=false; email=''; $('emKnown').style.display='none'; $('emAsk').style.display='block'; if(HINT) $('email').value=HINT; showForm(); };
+  (async()=>{
+    try{ if(pca.initialize) await pca.initialize(); }catch(x){}
+    let res=null;
+    try{ res=await pca.handleRedirectPromise(); }catch(x){ showGate(); $('gmsg').textContent='Sign-in problem: '+(x.errorMessage||x.message); return; }
+    const acc=(res&&res.account)||pca.getAllAccounts()[0];
+    if(acc){ pca.setActiveAccount(acc); setEmail((acc.username||'').toLowerCase(),true); } else { showGate(); }
+  })();
   form.querySelectorAll('input[name=friendly]').forEach(r=>r.addEventListener('change',()=>{
     const n=+val('friendly'), low=n<=3;
-    $('word').textContent=WORDS[n];$('word').style.color=COLORS[n];$('nudge').textContent=NUDGE[n];
+    $('nudge').textContent=NUDGE[n];$('nudge').style.color=COLORS[n];
     $('more').classList.add('on');
     $('reqd').style.display=low?'inline':'none';
     $('tagq').innerHTML=low?'What got in your way? <span class="hint2">Tap any that apply</span>':'Anything to flag? <span class="hint2">Optional</span>';
@@ -158,7 +199,7 @@
   form.addEventListener('submit',async e=>{
     e.preventDefault();
     const n=+val('friendly');
-    const d={email:(email||$('email').value).trim(),friendly:val('friendly'),
+    const d={email:(verified?email:$('email').value).trim(),friendly:val('friendly'),
       tags:[...form.querySelectorAll('.tags input:checked')].map(c=>c.value).join(', '),
       difficult:$('difficult').value.trim(),easier:$('easier').value.trim()};
     if(!d.friendly) return err('Please tap a rating first.');
@@ -169,6 +210,7 @@
     if(total>MAXMB*1048576) return err('Files are '+(total/1048576).toFixed(1)+' MB. Keep them under '+MAXMB+' MB, or send a link instead.');
     go.disabled=true; msg.className=''; msg.textContent='Sending…';
     try{
+      if(verified){ const tr=await pca.acquireTokenSilent({scopes:SCOPES,account:pca.getActiveAccount()}); d.token=tr.accessToken; }
       d.files=await Promise.all(picked.map(readFile));
       fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(d)}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'Unknown error');form.style.display='none';$('done').style.display='block';window.scrollTo(0,0);}).catch(x=>{go.disabled=false;err('Could not send: '+x.message);});
     }catch(x){go.disabled=false;err('Could not read a file: '+x.message);}
