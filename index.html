@@ -182,7 +182,25 @@
     go.disabled=true; msg.className=''; msg.textContent='Sending…';
     try{
       d.files=await Promise.all(picked.map(readFile));
-      fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(d)}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'Unknown error');form.style.display='none';$('done').style.display='block';window.scrollTo(0,0);}).catch(x=>{go.disabled=false;err('Could not send: '+x.message);});
+      d.id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
+      const body=JSON.stringify(d);
+      const attempt=async()=>{
+        const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),30000);
+        try{
+          const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,signal:ac.signal});
+          const j=await r.json();
+          if(!j.ok){ const x=new Error(j.error||'Unknown error'); x.fatal=true; throw x; }
+        } finally { clearTimeout(tm); }
+      };
+      let ok=false, last=null;
+      for(let i=0;i<4&&!ok;i++){
+        try{
+          if(i>0){ msg.textContent='Still sending. Please keep this page open.'; await new Promise(r=>setTimeout(r,1200*i)); }
+          await attempt(); ok=true;
+        }catch(x){ last=x; if(x.fatal) break; }
+      }
+      if(ok){ form.style.display='none'; $('done').style.display='block'; window.scrollTo(0,0); }
+      else { go.disabled=false; err('We could not submit your feedback: '+((last&&last.message)||'please try again')+'. Please try again.'); }
     }catch(x){go.disabled=false;err('Could not read a file: '+x.message);}
   });
 </script>
