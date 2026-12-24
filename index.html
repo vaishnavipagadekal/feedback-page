@@ -132,7 +132,7 @@
   const WORDS={1:'Very hard',2:'Hard',3:'Okay',4:'Easy',5:'Very easy'};const COLORS={1:'#d9534f',2:'#ee8a3a',3:'#c99a14',4:'#3f9a50',5:'#1f9d6b'};const NUDGE={1:'Sorry about that. Two quick taps and we can fix it.',2:'Thanks for being honest. A couple of taps will help us fix it.',3:'Thanks. A little detail will help us make it better.',4:'Great to hear. One tap if anything tripped you up.',5:'Wonderful. Anything at all we could still improve?'};
   const val=n=>{const c=form.querySelector('input[name='+n+']:checked');return c?c.value:'';};
   const err=t=>{msg.textContent=t;msg.className='err';};
-  if(email){var nm=email.split('@')[0].split('.')[0];nm=nm.charAt(0).toUpperCase()+nm.slice(1);$('badge').textContent='Hi '+nm+' · takes under a minute';$('emKnown').style.display='block';$('emShow').textContent=email;$('emAsk').style.display='none';}else{form.style.display='none';$('nolink').style.display='block';}
+  if(email){var nm=email.split('@')[0].split('.')[0];nm=nm.charAt(0).toUpperCase()+nm.slice(1);$('badge').textContent='Hi '+nm+' · takes under a minute';$('emKnown').style.display='block';$('emShow').textContent=email;$('emAsk').style.display='none';}
   form.querySelectorAll('input[name=friendly]').forEach(r=>r.addEventListener('change',()=>{
     const n=+val('friendly'), low=n<=3;
     $('word').textContent=WORDS[n];$('word').style.color=COLORS[n];$('nudge').textContent=NUDGE[n];
