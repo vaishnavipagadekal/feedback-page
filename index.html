@@ -185,11 +185,11 @@
       d.id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
       const body=JSON.stringify(d);
       const attempt=async()=>{
-        const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),30000);
+        const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),picked.length?240000:90000);
         try{
           const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,signal:ac.signal});
           const j=await r.json();
-          if(!j.ok){ const x=new Error(j.error||'Unknown error'); x.fatal=true; throw x; }
+          if(!j.ok){ const x=new Error(j.error||'Unknown error'); x.fatal=!j.retry; throw x; }
         } finally { clearTimeout(tm); }
       };
       let ok=false, last=null;
