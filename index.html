@@ -41,7 +41,7 @@
   .ends{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:12.5px;margin-top:10px}
   #word{font-family:Georgia,Times New Roman,serif;font-size:19px;color:var(--blue);min-height:26px;text-align:center;flex:1}
   .why{overflow:hidden;max-height:0;opacity:0;transition:max-height .45s ease,opacity .35s}
-  .why.on{max-height:1000px;opacity:1}
+  .why.on{max-height:4000px;opacity:1}
   .why .inner{padding-top:12px;border-top:1px dashed rgba(26,35,64,.14);margin-top:18px}
   .consent{display:flex;gap:10px;align-items:flex-start;margin-top:18px;font-size:14px;cursor:pointer}
   .consent input{margin-top:3px;width:18px;height:18px;accent-color:var(--ink);flex:none}
@@ -107,27 +107,27 @@
           <input type="checkbox" id="t6" value="Missing something"><label for="t6">Missing something</label>
         </div>
         <label class="q" for="difficult"><span id="q1">Please describe any difficulties or bugs you found</span> <span class="req" id="reqd">*</span></label>
-        <textarea id="difficult"></textarea>
+        <textarea id="difficult" maxlength="5000"></textarea>
         <label class="q" for="easier" id="q2">What improvements would you suggest?</label>
-        <textarea id="easier"></textarea>
+        <textarea id="easier" maxlength="5000"></textarea>
       </div></div>
     </div>
     <div class="card">
       <label class="drop" id="drop">
         <input type="file" id="files" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx">
         <b>Attach a screenshot or recording</b>
-        <span>Optional · up to 25 MB</span>
+        <span>Optional · up to 10 files, 25 MB in total</span>
       </label>
       <ul id="list"></ul>
     </div>
     <div class="card">
       <label class="q" for="name">Full name <span class="req">*</span></label>
-      <input id="name" type="text" autocomplete="name" placeholder="Your full name">
+      <input id="name" type="text" maxlength="120" autocomplete="name" placeholder="Your full name">
       <label class="q" for="email">Email address <span class="req">*</span></label>
-      <input id="email" type="email" autocomplete="email" placeholder="you@company.com">
+      <input id="email" type="email" maxlength="200" autocomplete="email" placeholder="you@company.com">
     </div>
     <button class="go" type="submit" id="go">Submit feedback</button>
-    <p id="msg"></p>
+    <p id="msg" role="status" aria-live="polite"></p>
   </form>
   <div class="card done" id="done">
     <div class="tick">✓</div>
@@ -139,7 +139,9 @@
   const EXEC='https://script.google.com/macros/s/AKfycbyWbtok3dWp7esyKRmGSXREyx6s7NFOqMZ8Y7Ke-kw2uH5heND3wVU56ruFxUe6IBp-lg/exec';
   const $=id=>document.getElementById(id);
   const form=$('f'), msg=$('msg'), go=$('go');
-  const MAXMB=25; let picked=[];
+  const MAXMB=25, MAXFILES=10; let picked=[], shrinking=[], sending=false;
+  // One ID per form, kept across retries and repeat clicks, so the same feedback is never saved twice.
+  const FORM_ID=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
   const hintRaw=(new URLSearchParams(location.search).get('e')||'').trim();
   if(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(hintRaw)) $('email').value=hintRaw;
   const WORDS={1:'Very hard',2:'Hard',3:'Okay',4:'Easy',5:'Very easy'};const COLORS={1:'#d9534f',2:'#ee8a3a',3:'#c99a14',4:'#3f9a50',5:'#1f9d6b'};const NUDGE={1:'We are sorry to hear that. A few details will help us fix it.',2:'Thank you for being candid. A few details will help us improve it.',3:'Thank you. A little detail will help us improve.',4:'Glad to hear it. Let us know if anything tripped you up.',5:'Excellent. Is there anything we could still improve?'};
@@ -159,49 +161,83 @@
   function draw(){
     $('list').innerHTML='';
     picked.forEach((f,i)=>{const li=document.createElement('li');li.innerHTML='<span></span><button type="button">Remove</button>';
-      li.firstChild.textContent=f.name+' ('+(f.size/1048576).toFixed(1)+' MB)';li.lastChild.onclick=()=>{picked.splice(i,1);draw();};$('list').appendChild(li);});
+      li.firstChild.textContent=f.name+' ('+(f.size/1048576).toFixed(1)+' MB)';li.lastChild.onclick=()=>{if(sending)return;picked.splice(i,1);draw();};$('list').appendChild(li);});
   }
-  $('files').addEventListener('change',e=>{picked=picked.concat([...e.target.files]);e.target.value='';draw();});
+  // Large photos are made smaller as soon as they are picked, so submitting is quick. Anything that can't be shrunk is sent as it is.
+  async function shrink(f){
+    if(!/^image\/(jpeg|png|webp)$/.test(f.type)||f.size<700000) return f;
+    try{
+      const b=await createImageBitmap(f), k=Math.min(1,2200/Math.max(b.width,b.height));
+      const c=document.createElement('canvas'); c.width=Math.round(b.width*k); c.height=Math.round(b.height*k);
+      const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(b,0,0,c.width,c.height);
+      const o=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+      return o&&o.size<f.size?new File([o],f.name.replace(/\.\w+$/,'')+'.jpg',{type:'image/jpeg'}):f;
+    }catch(x){ return f; }
+  }
+  function addFiles(list){
+    if(sending) return;
+    const room=MAXFILES-picked.length, add=[...list].slice(0,room);
+    if(list.length>room) err('You can attach up to '+MAXFILES+' files. Only the first '+MAXFILES+' were added.'); else if(msg.className==='err') msg.textContent='';
+    add.forEach(f=>{ picked.push(f); shrinking.push(shrink(f).then(s=>{ const i=picked.indexOf(f); if(i>-1&&s!==f){ picked[i]=s; draw(); } })); });
+    draw();
+  }
+  $('files').addEventListener('change',e=>{addFiles([...e.target.files]);e.target.value='';});
   const drop=$('drop');
   ['dragover','dragenter'].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.add('over');}));
   ['dragleave','drop'].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.remove('over');}));
-  drop.addEventListener('drop',e=>{picked=picked.concat([...e.dataTransfer.files]);draw();});
+  drop.addEventListener('drop',e=>addFiles([...e.dataTransfer.files]));
   function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({name:f.name,type:f.type||'application/octet-stream',data:String(r.result).split(',')[1]});r.onerror=rej;r.readAsDataURL(f);});}
+  // Keep typed answers if the page is refreshed by accident (this tab only, cleared after sending).
+  const FIELDS=['name','email','difficult','easier'], KEY='tracker-feedback';
+  const store=fn=>{ try{ return fn(sessionStorage); }catch(x){ return null; } };
+  form.addEventListener('input',()=>store(s=>s.setItem(KEY,JSON.stringify({v:FIELDS.map(k=>$(k).value),r:val('friendly'),t:[...form.querySelectorAll('.tags input:checked')].map(c=>c.id)}))));
+  const saved=store(s=>JSON.parse(s.getItem(KEY)||'null'));
+  if(saved){
+    FIELDS.forEach((k,i)=>{ if(saved.v[i]) $(k).value=saved.v[i]; });
+    saved.t.forEach(id=>{ if($(id)) $(id).checked=true; });
+    const r=$('s'+saved.r); if(r){ r.checked=true; r.dispatchEvent(new Event('change')); }
+  }
+  addEventListener('beforeunload',e=>{ if(sending){ e.preventDefault(); e.returnValue=''; } });
+  const stop=(text,id)=>{ err(text); const el=$(id); el.focus({preventScroll:true}); (el.closest('.card')||el).scrollIntoView({behavior:'smooth',block:'nearest'}); setTimeout(()=>msg.scrollIntoView({behavior:'smooth',block:'nearest'}),0); };
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  async function attempt(body,ms){
+    const ac=new AbortController(), tm=setTimeout(()=>ac.abort(),ms);
+    try{
+      const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,signal:ac.signal});
+      const j=await r.json();
+      if(!j.ok){ const x=new Error(j.error||''); x.fatal=!j.retry; throw x; }
+    } finally { clearTimeout(tm); }
+  }
   form.addEventListener('submit',async e=>{
     e.preventDefault();
+    if(sending) return;
     const n=+val('friendly');
-    const d={name:$('name').value.trim(),email:$('email').value.trim(),friendly:val('friendly'),
+    const d={id:FORM_ID,name:$('name').value.trim(),email:$('email').value.trim(),friendly:val('friendly'),
       tags:[...form.querySelectorAll('.tags input:checked')].map(c=>c.value).join(', '),
       difficult:$('difficult').value.trim(),easier:$('easier').value.trim()};
-    if(!d.friendly) return err('Please select a rating.');
-    if(n<=3 && !d.difficult) return err('Please describe the difficulty you experienced.');
-    if(!/\S+\s+\S+/.test(d.name)) return err('Please enter your full name (first and last name).');
-    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return err('Please enter a valid email address.');
-    const total=picked.reduce((a,f)=>a+f.size,0);
-    if(total>MAXMB*1048576) return err('Files are '+(total/1048576).toFixed(1)+' MB. Keep them under '+MAXMB+' MB, or send a link instead.');
-    go.disabled=true; msg.className=''; msg.textContent='Sending…';
+    if(!d.friendly) return stop('Please select a rating.','s1');
+    if(n<=3 && !d.difficult) return stop('Please describe the difficulty you experienced.','difficult');
+    if(!/\S+\s+\S+/.test(d.name)) return stop('Please enter your full name (first and last name).','name');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return stop('Please enter a valid email address.','email');
+    sending=true; go.disabled=true; go.textContent='Submitting…'; msg.className=''; msg.textContent='';
+    const finish=t=>{ sending=false; go.disabled=false; go.textContent='Submit feedback'; if(t) err(t); };
     try{
-      d.files=await Promise.all(picked.map(readFile));
-      d.id=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2);
-      const body=JSON.stringify(d);
-      const attempt=async()=>{
-        const ac=new AbortController(); const tm=setTimeout(()=>ac.abort(),picked.length?240000:90000);
-        try{
-          const r=await fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,signal:ac.signal});
-          const j=await r.json();
-          if(!j.ok){ const x=new Error(j.error||'Unknown error'); x.fatal=!j.retry; throw x; }
-        } finally { clearTimeout(tm); }
-      };
-      let ok=false, last=null;
-      for(let i=0;i<4&&!ok;i++){
-        try{
-          if(i>0){ msg.textContent='Still sending. Please keep this page open.'; await new Promise(r=>setTimeout(r,1200*i)); }
-          await attempt(); ok=true;
-        }catch(x){ last=x; if(x.fatal) break; }
+      await Promise.all(shrinking);
+      const total=picked.reduce((a,f)=>a+f.size,0);
+      if(total>MAXMB*1048576) return finish('Your files are '+(total/1048576).toFixed(1)+' MB in total. Please keep them under '+MAXMB+' MB.');
+      try{ d.files=await Promise.all(picked.map(readFile)); }catch(x){ return finish('One of your files could not be read. Please remove it and attach it again.'); }
+      const body=JSON.stringify(d); let ok=false, fatal='';
+      const slow=setTimeout(()=>{ if(sending) msg.textContent=picked.length?'Uploading your files. Please keep this page open.':'Almost there. Please keep this page open.'; },4000);
+      // If Google is busy, try again after a short random pause so everyone doesn't retry at the same moment.
+      for(let i=0;i<8&&!ok&&!fatal;i++){
+        if(i) await wait(Math.min(1000*2**(i-1),8000)*(.5+Math.random()));
+        try{ await attempt(body,picked.length?240000:60000); ok=true; }catch(x){ if(x.fatal) fatal=x.message||'Please check your answers and try again.'; }
       }
-      if(ok){ form.style.display='none'; $('done').style.display='block'; window.scrollTo(0,0); }
-      else { go.disabled=false; err('We could not submit your feedback: '+((last&&last.message)||'please try again')+'. Please try again.'); }
-    }catch(x){go.disabled=false;err('Could not read a file: '+x.message);}
+      clearTimeout(slow);
+      if(!ok) return finish(fatal||'We could not reach the server. Your answers are still here. Please check your internet connection and press Submit again.');
+      sending=false; store(s=>s.removeItem(KEY));
+      form.style.display='none'; $('done').style.display='block'; window.scrollTo(0,0);
+    }catch(x){ finish('Something went wrong. Your answers are still here. Please press Submit again.'); }
   });
 </script>
 </body>
