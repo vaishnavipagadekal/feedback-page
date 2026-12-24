@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Project Tracker Feedback</title>
+<title>Timesheet Feedback</title>
 <meta name="robots" content="noindex, nofollow">
 <link rel="preconnect" href="https://script.google.com" crossorigin>
 <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
@@ -91,12 +91,12 @@
 <div class="wrap">
   <div class="hero">
     <span class="badge" id="badge">Takes about a minute</span>
-    <h1>How was the <em>tracker</em> for you?</h1>
+    <h1>How was the <em>timesheet</em> for you?</h1>
     <p class="sub">Please rate your experience. Your feedback directly shapes what we improve next.</p>
   </div>
   <form id="f" novalidate>
     <div class="card">
-      <label class="q">How easy was the tracker to use?</label>
+      <label class="q">How easy was the timesheet to use?</label>
       <div class="chips scale">
         <input type="radio" name="friendly" id="s1" value="1"><label for="s1">1</label>
         <input type="radio" name="friendly" id="s2" value="2"><label for="s2">2</label>
@@ -165,7 +165,7 @@
     $('tagq').innerHTML=low?'What made it difficult? <span class="hint2">Select all that apply</span>':'Anything to flag? <span class="hint2">Optional</span>';
     $('q1').textContent=low?'Please describe any difficulties or bugs you found':'Did you encounter any bugs or errors?';
     $('q2').textContent=low?'What improvements would you suggest?':'Any other feedback you would like to share?';
-    $('difficult').placeholder=low?"For example: I could not find where to update a task's status.":'Optional. Even something small helps.';
+    $('difficult').placeholder=low?"For example: I could not find where to enter my hours.":'Optional. Even something small helps.';
     $('easier').placeholder=low?'Even a rough idea helps.':'Optional. Ideas, things you liked, anything.';
   }));
   function draw(){
@@ -289,7 +289,7 @@
       clearTimeout(slow);
       if(!ok){ setTimeout(()=>msg.scrollIntoView({block:'center'}),0); return finish(fatal||'We could not reach the server. Your answers are still here. Please check your internet connection and press Submit again.'); }
       sending=false; store(s=>s.removeItem(KEY));
-      screen(false); $('donemsg').textContent='Your feedback has been received and will help us improve the tracker.';
+      screen(false); $('donemsg').textContent='Your feedback has been received and will help us improve the timesheet.';
     }catch(x){ finish('Something went wrong. Your answers are still here. Please press Submit again.'); }
   });
 </script>
