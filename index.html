@@ -3,21 +3,176 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex, nofollow">
 <title>Project Tracker Feedback</title>
+<meta name="robots" content="noindex, nofollow">
 <style>
-  html,body{margin:0;height:100%;background:#fef8ea}
-  iframe{display:block;border:0;width:100%;height:100%}
-</style>
+  :root{--bg:#fef8ea;--card:#fffdf6;--ink:#1a2340;--mute:#6f7690;--blue:#2f4bc4;--amber:#c15e00;--err:#d24b4b}
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;-webkit-font-smoothing:antialiased;
+    background-image:radial-gradient(ellipse 760px 460px at 50% -80px,rgba(91,122,255,.26),transparent 70%),radial-gradient(ellipse 520px 320px at 88% 6%,rgba(255,139,0,.16),transparent 70%),radial-gradient(ellipse 480px 300px at 8% 14%,rgba(78,204,163,.10),transparent 70%);background-repeat:no-repeat}
+  .wrap{max-width:640px;margin:0 auto;padding:28px 18px 70px}
+  .hero{text-align:center;padding:54px 0 26px}
+  .badge{display:inline-block;padding:9px 20px;border-radius:999px;font-size:14px;font-weight:500;border:1.5px solid transparent;
+    background-image:linear-gradient(var(--card),var(--card)),linear-gradient(90deg,#b9c6ff,#ffd9ae,#c6efdc,#b9c6ff);background-origin:border-box;background-clip:padding-box,border-box;
+    box-shadow:0 6px 18px -8px rgba(47,75,196,.35);animation:fadeUp .6s both}
+  h1{font-family:Georgia,Times New Roman,serif;font-weight:400;font-size:clamp(34px,7.5vw,50px);line-height:1.15;margin:22px 0 14px;letter-spacing:0;animation:fadeUp .6s .08s both}
+  h1 em{color:var(--blue)}
+  .sub{color:var(--mute);font-size:16px;line-height:1.5;max-width:460px;margin:0 auto;animation:fadeUp .6s .16s both}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  .card{background:var(--card);border-radius:26px;padding:26px 24px;margin-top:16px;animation:fadeUp .6s .24s both;
+    box-shadow:0 1px 0 #fff inset,0 18px 40px -18px rgba(60,45,15,.22),0 0 0 1px rgba(60,45,15,.06)}
+  label.q{display:block;font-weight:500;font-size:16px;margin:22px 0 10px}
+  label.q:first-child{margin-top:0}
+  .req{color:var(--amber)}
+  .hint2{font-weight:400;color:var(--mute);font-size:13px;margin-left:6px}
+  input[type=text],input[type=email],textarea{width:100%;padding:14px 16px;border:1.5px solid rgba(26,35,64,.12);border-radius:16px;font:inherit;background:#fff;color:var(--ink);transition:border .15s,box-shadow .15s}
+  input:focus,textarea:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 4px rgba(47,75,196,.12)}
+  textarea{min-height:92px;resize:vertical}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips input{position:absolute;opacity:0;pointer-events:none}
+  .chips label{padding:10px 16px;border-radius:999px;border:1.5px solid rgba(26,35,64,.12);background:#fff;font-size:14.5px;cursor:pointer;transition:all .18s;user-select:none}
+  .chips label:hover{border-color:var(--blue)}
+  .chips input:checked+label{background:var(--ink);color:#fff;border-color:var(--ink);box-shadow:0 8px 18px -8px rgba(26,35,64,.6)}
+  .chips input:focus-visible+label{box-shadow:0 0 0 4px rgba(47,75,196,.2)}
+  .scale{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1.5px solid rgba(26,35,64,.14);border-radius:14px;overflow:hidden;background:#fff}
+  .scale label{text-align:center;padding:13px 0;font-size:16px;font-weight:500;border:0;border-radius:0;border-right:1.5px solid rgba(26,35,64,.1);background:#fff}  .scale label:last-child{border-right:0}  .scale label:hover{transform:none;background:rgba(47,75,196,.06)}
+  .scale input:checked+label{transform:none;box-shadow:none}
+  .ends{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:12.5px;margin-top:10px}
+  #word{font-family:Georgia,Times New Roman,serif;font-size:19px;color:var(--blue);min-height:26px;text-align:center;flex:1}
+  .why{overflow:hidden;max-height:0;opacity:0;transition:max-height .45s ease,opacity .35s}
+  .why.on{max-height:1000px;opacity:1}
+  .why .inner{padding-top:12px;border-top:1px dashed rgba(26,35,64,.14);margin-top:18px}
+  .consent{display:flex;gap:10px;align-items:flex-start;margin-top:18px;font-size:14px;cursor:pointer}
+  .consent input{margin-top:3px;width:18px;height:18px;accent-color:var(--ink);flex:none}
+  .known{font-size:14.5px;color:var(--mute)}
+  .known b{color:var(--ink);font-weight:500}
+  .drop{display:block;border:1.5px dashed rgba(47,75,196,.4);border-radius:20px;padding:26px 16px;text-align:center;cursor:pointer;background:rgba(47,75,196,.04);transition:all .18s}
+  .drop:hover,.drop.over{background:rgba(47,75,196,.09);transform:translateY(-1px)}
+  .drop b{display:block;font-weight:500}
+  .drop span{color:var(--mute);font-size:13.5px}
+  .drop input{display:none}
+  #list{margin:10px 0 0;padding:0;list-style:none;font-size:14px}
+  #list li{display:flex;justify-content:space-between;gap:10px;padding:9px 14px;background:#fff;border-radius:14px;margin-top:6px;border:1px solid rgba(26,35,64,.08)}
+  #list button{all:unset;cursor:pointer;color:var(--mute)}
+  .go{display:block;width:100%;margin-top:22px;padding:18px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:500 16px system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;cursor:pointer;transition:transform .18s,box-shadow .18s,opacity .15s;box-shadow:0 14px 30px -12px rgba(26,35,64,.65)}
+  .go:hover{transform:translateY(-2px);box-shadow:0 18px 34px -12px rgba(26,35,64,.7)}
+  .go:disabled{opacity:.6;cursor:default;transform:none}
+  #msg{text-align:center;margin:14px 0 0;font-size:14.5px;min-height:20px;color:var(--mute)}
+  #msg.err{color:var(--err)}
+  .done{display:none;text-align:center;padding:50px 20px}
+  .done h2{font-family:Georgia,Times New Roman,serif;font-weight:400;font-size:32px;margin:0 0 6px}
+  .done p{color:var(--mute);margin:0}
+  .tick{width:60px;height:60px;border-radius:50%;margin:0 auto 16px;background:linear-gradient(135deg,var(--blue),#5b7aff);color:#fff;display:grid;place-items:center;font-size:30px;box-shadow:0 12px 26px -10px rgba(47,75,196,.7)}
+  .scale input[value='1']:checked+label{background:#d9534f;border-color:#d9534f;color:#fff}  .scale input[value='2']:checked+label{background:#ee8a3a;border-color:#ee8a3a;color:#fff}  .scale input[value='3']:checked+label{background:#e8b92f;border-color:#e8b92f;color:#1a2340}  .scale input[value='4']:checked+label{background:#5db26a;border-color:#5db26a;color:#fff}  .scale input[value='5']:checked+label{background:#1f9d6b;border-color:#1f9d6b;color:#fff}  .nudge{text-align:center;color:var(--mute);font-size:14px;margin:12px 0 0;min-height:18px}  #word{transition:color .2s}  .chips.tags label{font-size:13.5px;padding:7px 12px;background:transparent;border-color:rgba(26,35,64,.12)}  .chips.tags input:checked+label{background:rgba(47,75,196,.1);color:var(--blue);border-color:var(--blue);box-shadow:none}</style>
 </head>
 <body>
-<iframe id="f" title="Project Tracker Feedback" allow="clipboard-write"></iframe>
+<div class="wrap">
+  <div class="hero">
+    <span class="badge" id="badge">Takes under a minute</span>
+    <h1>How was the <em>tracker</em> for you?</h1>
+    <p class="sub">One tap to start. Your answer shapes what we fix next.</p>
+  </div>
+  <form id="f" novalidate>
+    <div class="card">
+      <label class="q">How easy was it to use?</label>
+      <div class="chips scale">
+        <input type="radio" name="friendly" id="s1" value="1"><label for="s1">1</label>
+        <input type="radio" name="friendly" id="s2" value="2"><label for="s2">2</label>
+        <input type="radio" name="friendly" id="s3" value="3"><label for="s3">3</label>
+        <input type="radio" name="friendly" id="s4" value="4"><label for="s4">4</label>
+        <input type="radio" name="friendly" id="s5" value="5"><label for="s5">5</label>
+      </div>
+      <div class="ends"><span>Very hard</span><span id="word"></span><span>Very easy</span></div><p class="nudge" id="nudge"></p>
+      <div class="why" id="more"><div class="inner">
+        <label class="q" id="tagq">What got in your way? <span class="hint2">Tap any that apply</span></label>
+        <div class="chips tags">
+          <input type="checkbox" id="t1" value="Hard to find things"><label for="t1">Hard to find things</label>
+          <input type="checkbox" id="t2" value="Too many steps"><label for="t2">Too many steps</label>
+          <input type="checkbox" id="t3" value="Confusing labels"><label for="t3">Confusing labels</label>
+          <input type="checkbox" id="t4" value="Slow"><label for="t4">Slow</label>
+          <input type="checkbox" id="t5" value="A bug or error"><label for="t5">A bug or error</label>
+          <input type="checkbox" id="t6" value="Missing something"><label for="t6">Missing something</label>
+        </div>
+        <label class="q" for="difficult"><span id="q1">Any difficulty or bugs you found?</span> <span class="req" id="reqd">*</span></label>
+        <textarea id="difficult"></textarea>
+        <label class="q" for="easier" id="q2">What improvement or feedback should we adopt?</label>
+        <textarea id="easier"></textarea>
+      </div></div>
+    </div>
+    <div class="card">
+      <label class="drop" id="drop">
+        <input type="file" id="files" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx">
+        <b>Add a screenshot or recording</b>
+        <span>Optional · up to 25 MB</span>
+      </label>
+      <ul id="list"></ul>
+    </div>
+    <div class="card">
+      <div id="emKnown" class="known" style="display:none">Sending as <b id="emShow"></b></div>
+      <div id="emAsk"><label class="q" for="email">Your email</label>
+      <input id="email" type="email" name="email" placeholder="you@company.com" autocomplete="email"></div>
+      <label class="consent"><input type="checkbox" id="consent"><span>I understand my email address is collected with this feedback.</span></label>
+    </div>
+    <button class="go" type="submit" id="go">Send feedback</button>
+    <p id="msg"></p>
+  </form>
+  <div class="card" id="nolink" style="display:none;text-align:center"><b>This link is personal.</b><br><span style="color:var(--mute)">Please open the link that was sent to you. It already has your email in it.</span></div>  <div class="card done" id="done">
+    <div class="tick">✓</div>
+    <h2>Thank you.</h2>
+    <p>That helps us make the tracker better.</p>
+  </div>
+</div>
 <script>
-  // The form itself runs in a Google Apps Script web app. This page only shows it
-  // under your own address and passes the person's email (?e=...) through.
-  var BASE = 'https://script.google.com/macros/s/AKfycbyWbtok3dWp7esyKRmGSXREyx6s7NFOqMZ8Y7Ke-kw2uH5heND3wVU56ruFxUe6IBp-lg/exec';
-  var e = new URLSearchParams(location.search).get('e');
-  document.getElementById('f').src = BASE + (e ? '?e=' + encodeURIComponent(e) : '');
+  const EXEC='https://script.google.com/macros/s/AKfycbyWbtok3dWp7esyKRmGSXREyx6s7NFOqMZ8Y7Ke-kw2uH5heND3wVU56ruFxUe6IBp-lg/exec';
+  const PRE=(/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((new URLSearchParams(location.search).get('e')||'').trim()))?(new URLSearchParams(location.search).get('e')||'').trim():'';
+  const $=id=>document.getElementById(id);
+  const form=$('f'), msg=$('msg'), go=$('go');
+  const MAXMB=25; let picked=[]; let email=PRE||'';
+  const WORDS={1:'Very hard',2:'Hard',3:'Okay',4:'Easy',5:'Very easy'};const COLORS={1:'#d9534f',2:'#ee8a3a',3:'#c99a14',4:'#3f9a50',5:'#1f9d6b'};const NUDGE={1:'Sorry about that. Two quick taps and we can fix it.',2:'Thanks for being honest. A couple of taps will help us fix it.',3:'Thanks. A little detail will help us make it better.',4:'Great to hear. One tap if anything tripped you up.',5:'Wonderful. Anything at all we could still improve?'};
+  const val=n=>{const c=form.querySelector('input[name='+n+']:checked');return c?c.value:'';};
+  const err=t=>{msg.textContent=t;msg.className='err';};
+  if(email){var nm=email.split('@')[0].split('.')[0];nm=nm.charAt(0).toUpperCase()+nm.slice(1);$('badge').textContent='Hi '+nm+' · takes under a minute';$('emKnown').style.display='block';$('emShow').textContent=email;$('emAsk').style.display='none';}else{form.style.display='none';$('nolink').style.display='block';}
+  form.querySelectorAll('input[name=friendly]').forEach(r=>r.addEventListener('change',()=>{
+    const n=+val('friendly'), low=n<=3;
+    $('word').textContent=WORDS[n];$('word').style.color=COLORS[n];$('nudge').textContent=NUDGE[n];
+    $('more').classList.add('on');
+    $('reqd').style.display=low?'inline':'none';
+    $('tagq').innerHTML=low?'What got in your way? <span class="hint2">Tap any that apply</span>':'Anything to flag? <span class="hint2">Optional</span>';
+    $('q1').textContent=low?'Any difficulty or bugs you found?':'Did you run into any bugs or errors?';
+    $('q2').textContent=low?'What improvement or feedback should we adopt?':'Any other feedback you would like to share?';
+    $('difficult').placeholder=low?"For example: I couldn't find where to update a task's status.":'Optional. Even something small helps.';
+    $('easier').placeholder=low?'Even a rough idea helps.':'Optional. Ideas, things you liked, anything.';
+  }));
+  function draw(){
+    $('list').innerHTML='';
+    picked.forEach((f,i)=>{const li=document.createElement('li');li.innerHTML='<span></span><button type="button">Remove</button>';
+      li.firstChild.textContent=f.name+' ('+(f.size/1048576).toFixed(1)+' MB)';li.lastChild.onclick=()=>{picked.splice(i,1);draw();};$('list').appendChild(li);});
+  }
+  $('files').addEventListener('change',e=>{picked=picked.concat([...e.target.files]);e.target.value='';draw();});
+  const drop=$('drop');
+  ['dragover','dragenter'].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.add('over');}));
+  ['dragleave','drop'].forEach(v=>drop.addEventListener(v,e=>{e.preventDefault();drop.classList.remove('over');}));
+  drop.addEventListener('drop',e=>{picked=picked.concat([...e.dataTransfer.files]);draw();});
+  function readFile(f){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res({name:f.name,type:f.type||'application/octet-stream',data:String(r.result).split(',')[1]});r.onerror=rej;r.readAsDataURL(f);});}
+  form.addEventListener('submit',async e=>{
+    e.preventDefault();
+    const n=+val('friendly');
+    const d={email:(email||$('email').value).trim(),friendly:val('friendly'),
+      tags:[...form.querySelectorAll('.tags input:checked')].map(c=>c.value).join(', '),
+      difficult:$('difficult').value.trim(),easier:$('easier').value.trim()};
+    if(!d.friendly) return err('Please tap a rating first.');
+    if(n<=3 && !d.difficult) return err('Please tell us what you found difficult.');
+    if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(d.email)) return err('Please enter a valid email.');
+    if(!$('consent').checked) return err('Please tick the box to confirm we can collect your email.');
+    const total=picked.reduce((a,f)=>a+f.size,0);
+    if(total>MAXMB*1048576) return err('Files are '+(total/1048576).toFixed(1)+' MB. Keep them under '+MAXMB+' MB, or send a link instead.');
+    go.disabled=true; msg.className=''; msg.textContent='Sending…';
+    try{
+      d.files=await Promise.all(picked.map(readFile));
+      fetch(EXEC,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(d)}).then(r=>r.json()).then(j=>{if(!j.ok)throw new Error(j.error||'Unknown error');form.style.display='none';$('done').style.display='block';window.scrollTo(0,0);}).catch(x=>{go.disabled=false;err('Could not send: '+x.message);});
+    }catch(x){go.disabled=false;err('Could not read a file: '+x.message);}
+  });
 </script>
 </body>
 </html>
